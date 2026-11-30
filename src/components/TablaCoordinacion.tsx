@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { supabase } from "../lib/supabase"
 import { selectAll, selectIn } from "../lib/fetchAll"
+import { useConfirm } from "./ui/ConfirmDialog"
 
 type CargoMode = "fcl" | "lcl"
 type ServiceType = "expo" | "impo"
@@ -1033,6 +1034,7 @@ function EditServiceModal({ service, title, onChange, onClose, onSave, onDelete,
 const TAB_KEY = "vtm-coordination-tab"
 
 export default function CoordinationBoard() {
+  const [confirmAction, confirmDialog] = useConfirm() // confirmación propia (window.confirm lo bloquean algunos navegadores)
   const [services, setServices] = useState<Service[]>([])
   const [boards, setBoards] = useState<Board[]>([])
   const [loading, setLoading] = useState(true)
@@ -1123,7 +1125,7 @@ export default function CoordinationBoard() {
   }
 
   const deleteService = async (service: Service) => {
-    if (!window.confirm(`¿Eliminar el servicio ${service.reference || service.forwarder}? No se puede deshacer.`)) return
+    if (!(await confirmAction({ title: "Eliminar servicio", message: `¿Eliminar el servicio ${service.reference || service.forwarder}? No se puede deshacer.` }))) return
     const { error: deleteError } = await supabase.from("coordination_services").delete().eq("id", service.id)
     if (deleteError) { setError(`No se pudo eliminar: ${deleteError.message}`); return }
     setEditing(null)
@@ -1241,7 +1243,7 @@ export default function CoordinationBoard() {
   }
 
   const deleteBoard = async (board: Board) => {
-    if (!window.confirm(`¿Eliminar la pizarra "${board.name}"? Se pierden sus trazos y notas.`)) return
+    if (!(await confirmAction({ title: "Eliminar pizarra", message: `¿Eliminar la pizarra "${board.name}"? Se pierden sus trazos y notas.` }))) return
     const { error: deleteError } = await supabase.from("coordination_boards").delete().eq("id", board.id)
     if (deleteError) { setError(`No se pudo eliminar la pizarra: ${deleteError.message}`); return }
     setBoards((current) => current.filter((item) => item.id !== board.id))
@@ -1451,6 +1453,7 @@ export default function CoordinationBoard() {
           saving={saving}
         />
       )}
+      {confirmDialog}
     </div>
   )
 }

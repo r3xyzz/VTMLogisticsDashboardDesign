@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabase"
 import { selectAll } from "../lib/fetchAll"
 import { useOutlookForImportExport } from "../hooks/useOutlookForImportExport"
 import { parseTableFromEmail, groupByConversation, mapConversationToOperation, loadingSchedule, dayKey, cargoModeOf, type CargoMode, type Operation, type ThreadMessage } from "../lib/outlookParser"
+import { useConfirm } from "./ui/ConfirmDialog"
 
 type OperationType = "impo" | "expo"
 type OperationStatus = "Standby" | "Vacío" | "Full / Cargado" | "En tránsito" | "Entregado"
@@ -366,6 +367,7 @@ const diffOperation = (next: Operation, base?: Operation): Partial<Operation> =>
   Object.fromEntries(Object.entries(next).filter(([key, value]) => key !== "countdown" && (!base || !sameValue(base[key as keyof Operation], value)))) as Partial<Operation> // countdown es calculado
 
 export default function ImportExportModule() {
+  const [confirmAction, confirmDialog] = useConfirm() // confirmación propia (window.confirm lo bloquean algunos navegadores)
   const {
     emails: outlookEmails,
     loading: outlookLoading,
@@ -520,7 +522,7 @@ export default function ImportExportModule() {
   }
   // Volver a lo que dice el correo: borra las correcciones manuales
   const restoreOperation = async (id: string) => {
-    if (!window.confirm("¿Quitar las correcciones manuales de esta ficha y volver a lo que dice el correo?")) return
+    if (!(await confirmAction({ title: "Volver a lo del correo", message: "¿Quitar las correcciones manuales de esta ficha y volver a lo que dice el correo?", confirmText: "Quitar correcciones" }))) return
     window.clearTimeout(saveTimers.current[id])
     setEdits((current) => { const next = { ...current }; delete next[id]; return next })
     setSavingId(id)
@@ -841,6 +843,7 @@ export default function ImportExportModule() {
           </section>
         )}
       </main>
+      {confirmDialog}
     </div>
   )
 }

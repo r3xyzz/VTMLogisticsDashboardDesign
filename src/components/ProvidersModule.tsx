@@ -6,6 +6,7 @@ import { daysUntil } from '../lib/dates';
 import { Modal } from './ui/Modal';
 import { Toast, addToast, useToasts } from './ui/Toast';
 import type { Provider } from '../types/database';
+import { useConfirm } from './ui/ConfirmDialog';
 
 interface ProviderFormData {
     name: string;
@@ -54,6 +55,7 @@ const ORDER_STATUS_LABEL: Record<string, string> = {
 };
 
 export default function ProvidersModule() {
+    const [confirmAction, confirmDialog] = useConfirm() // confirmación propia (window.confirm lo bloquean algunos navegadores);
     const [providers, setProviders] = useState<Provider[]>([]);
     const [ordersByProvider, setOrdersByProvider] = useState<Record<string, ProviderOrder[]>>({});
     const [loading, setLoading] = useState(true);
@@ -238,7 +240,7 @@ export default function ProvidersModule() {
     }
 
     async function handleDelete(id: string) {
-        if (!confirm('¿Estás seguro de eliminar este proveedor?')) return;
+        if (!(await confirmAction({ title: 'Eliminar proveedor', message: '¿Seguro que quieres eliminar este proveedor? No se puede deshacer.' }))) return;
 
         try {
             const { error } = await supabase
@@ -665,6 +667,7 @@ export default function ProvidersModule() {
                     </div>
                 </form>
             </Modal>
+            {confirmDialog}
         </div>
     );
 }

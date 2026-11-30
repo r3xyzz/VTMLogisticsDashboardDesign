@@ -15,12 +15,14 @@ import { VencimientosView } from "./facturacion/VencimientosView"
 import { DocumentsView } from "./facturacion/DocumentsView"
 import { InvoicePanel } from "./facturacion/InvoicePanel"
 import { ConciliacionTab } from "./facturacion/ConciliacionTab"
+import { useConfirm } from "./ui/ConfirmDialog"
 
 /* ─── Componente principal ───────────────────────────────────────────────────── */
 
 type WorkspaceTab = "facturas" | "embarques" | "reservas" | "documentos" | "vencimientos" | "conciliacion"
 
 export default function FacturacionModule() {
+  const [confirmAction, confirmDialog] = useConfirm() // confirmación propia (window.confirm lo bloquean algunos navegadores)
   const [tab, setTab] = useState<WorkspaceTab>("facturas")
   const [invoices, setInvoices] = useState<Invoice[]>([])
   const [shipments, setShipments] = useState<Shipment[]>([])
@@ -237,7 +239,7 @@ export default function FacturacionModule() {
   }
 
   const deleteDocument = async (doc: Doc) => {
-    if (!confirm(`¿Eliminar "${doc.name}"? Esta acción no se puede deshacer.`)) return
+    if (!(await confirmAction({ title: "Eliminar documento", message: `¿Eliminar "${doc.name}"? Esta acción no se puede deshacer.` }))) return
 
     try {
       setError(null)
@@ -464,6 +466,7 @@ export default function FacturacionModule() {
           <span>{toast}</span>
         </div>
       )}
+      {confirmDialog}
     </div>
   )
 }

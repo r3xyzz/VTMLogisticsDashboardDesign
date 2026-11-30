@@ -42,13 +42,11 @@ export default function EmailList({
   filter,
   folder = 'inbox',
   clientEmails = [],
-  onConvertToOT
 }: {
   accessToken: string;
   filter: string;
   folder?: MailFolder;
   clientEmails?: string[];
-  onConvertToOT: (email: Email) => void;
 }) {
   const clientEmailsKey = clientEmails.join(',');
   const [emails, setEmails] = useState<Email[]>([]);
@@ -338,15 +336,6 @@ export default function EmailList({
                   {email.bodyPreview || 'Sin contenido'}
                 </p>
                 <div className="flex gap-2 mt-2 flex-wrap">
-                  <button
-                    onClick={() => onConvertToOT(email)}
-                    className="text-[11px] font-semibold px-3 py-1 rounded border text-blue-700 border-blue-200 bg-blue-50 hover:bg-blue-100 transition-colors"
-                  >
-                    Convertir en OT →
-                  </button>
-                  <button className="text-[11px] font-semibold px-3 py-1 rounded border text-slate-600 border-slate-200 hover:bg-slate-100 transition-colors">
-                    Generar cotización
-                  </button>
                   <button
                     onClick={() => toggleConversation(email)}
                     className="text-[11px] font-semibold px-3 py-1 rounded border text-slate-600 border-slate-200 hover:bg-slate-100 transition-colors"

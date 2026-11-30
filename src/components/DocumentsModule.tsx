@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { selectAll, selectIn } from '../lib/fetchAll';
 import { parseDate } from '../lib/dates';
+import { syncOrderStatusWithEvidence } from '../lib/orderStatus';
 import { Modal } from './ui/Modal';
 import { Toast, addToast, useToasts } from './ui/Toast';
 import jsPDF from 'jspdf';
@@ -413,11 +414,10 @@ function OrderDetailModal({ order, isOpen, onClose, onRefresh }: OrderDetailProp
             ? await supabase.from('documents').update(data).eq('id', documents.id)
             : await supabase.from('documents').insert([data]);
         if (error) { addToast('❌ Error al guardar el documento', 'error'); return; }
-        if (slot.key === 'pod_final') {
-            await supabase.from('orders').update({ status: 'completed' }).eq('id', order!.id);
-            if (order!.fleet_id) await supabase.from('fleet').update({ status: 'available' }).eq('id', order!.fleet_id);
-        }
-        addToast('✅ Archivo cargado (queda por revisar)', 'success');
+        // Misma regla que Camioneros: la OT se completa solo con las 4 evidencias
+        const { error: statusError } = await syncOrderStatusWithEvidence(order!.id);
+        if (statusError) addToast(`⚠️ Archivo cargado, pero: ${statusError}`, 'error');
+        else addToast('✅ Archivo cargado (queda por revisar)', 'success');
         await fetchDocuments();
         fetchNotifications();
         onRefresh();

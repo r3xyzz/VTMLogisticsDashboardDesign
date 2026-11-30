@@ -1023,7 +1023,7 @@ export default function CargoRegistration() {
                   <div className="px-5 py-4" style={{ background: 'linear-gradient(135deg,#060d1a,#102040)' }}>
                     <div className="flex items-center justify-between mb-1">
                       <h3 className="text-[13px] font-bold text-white">Resumen de Costos</h3>
-                      <span className="text-[10px] font-mono text-blue-400 bg-blue-900/40 px-2 py-0.5 rounded">OT-2451</span>
+                      <span className="text-[10px] font-mono text-blue-400 bg-blue-900/40 px-2 py-0.5 rounded">Nueva OT</span>
                     </div>
                     <p className="text-[10px] text-blue-300/70">Estimación operativa · Modo: {f.mode === 'propia' ? 'Flota Propia' : 'Subcontrato'}</p>
                     <div className="mt-1 flex items-center gap-2">

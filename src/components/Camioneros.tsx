@@ -2,6 +2,7 @@
 import { useMemo, useRef, useState, useEffect } from "react"
 import { supabase } from "../lib/supabase"
 import { selectAll, selectIn } from "../lib/fetchAll"
+import { syncOrderStatusWithEvidence } from "../lib/orderStatus"
 
 type IconName = "arrow" | "camera" | "check" | "clock" | "document" | "download" | "map" | "search" | "truck" | "upload" | "user"
 
@@ -357,19 +358,16 @@ export default function CamionerosModule() {
       }
       if (dbError) throw dbError;
 
-      // Si ya subió las 4 cosas, marcamos la orden como completada automáticamente
-      // Set: volver a subir un documento existente no cuenta doble
-      const newUploadsCount = new Set([...Object.keys(selected.uploads), key]).size;
-      if (key === 'completedPod' || newUploadsCount === 4) {
-        await supabase.from('orders').update({ status: 'completed' }).eq('id', selected.id);
-        // Viaje terminado: el vehículo vuelve a estar disponible en Flota
-        if (selected.fleetId) await supabase.from('fleet').update({ status: 'available' }).eq('id', selected.fleetId);
-      } else if (selected.rawStatus === 'pending') {
-        await supabase.from('orders').update({ status: 'in_progress' }).eq('id', selected.id);
+      // Con las 4 evidencias la OT queda completada (y el vehículo libre); con menos, en tránsito
+      const { status: newStatus, error: statusError } = await syncOrderStatusWithEvidence(selected.id);
+      if (statusError) {
+        // La foto sí quedó guardada: avisar que el estado no se actualizó para que no quede descuadrado
+        setToast(`⚠️ ${file.name} se cargó, pero ${statusError.charAt(0).toLowerCase()}${statusError.slice(1)}. Avisa a la oficina.`);
+        setTimeout(() => setToast(""), 6000);
+      } else {
+        setToast(newStatus === 'completed' ? `${file.name} se cargó. ✅ Viaje completado (4 de 4 evidencias)` : `${file.name} se cargó correctamente`);
+        setTimeout(() => setToast(""), 2600);
       }
-
-      setToast(`${file.name} se cargó correctamente`);
-      setTimeout(() => setToast(""), 2600);
       await initModule(); // Recargar la lista
     } catch (err) {
       console.error(err);

@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { selectAll } from '../lib/fetchAll';
 import { Modal } from './ui/Modal';
 import { Toast, addToast, useToasts } from './ui/Toast';
+import { useConfirm } from './ui/ConfirmDialog';
 
 // Interfaz para Clientes (basada en la tabla clients)
 interface Client {
@@ -36,6 +37,7 @@ interface ClientFormData {
 }
 
 export default function ClientsModule() {
+    const [confirmAction, confirmDialog] = useConfirm() // confirmación propia (window.confirm lo bloquean algunos navegadores);
     const [clients, setClients] = useState<Client[]>([]);
     const [loading, setLoading] = useState(true);
     const [filterActive, setFilterActive] = useState<string>('all');
@@ -186,7 +188,7 @@ export default function ClientsModule() {
     }
 
     async function handleDelete(id: string) {
-        if (!confirm('¿Estás seguro de eliminar este cliente?')) return;
+        if (!(await confirmAction({ title: 'Eliminar cliente', message: '¿Seguro que quieres eliminar este cliente? No se puede deshacer.' }))) return;
 
         try {
             const { error } = await supabase
@@ -570,6 +572,7 @@ export default function ClientsModule() {
                     </div>
                 </form>
             </Modal>
+            {confirmDialog}
         </div>
     );
 }

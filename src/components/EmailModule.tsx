@@ -93,10 +93,6 @@ export default function EmailModule() {
         console.error('Error de login:', error);
     };
 
-    const handleConvertToOT = (email: any) => {
-        // Aquí puedes agregar la lógica para convertir el correo en una OT
-    };
-
     if (isInitializing) {
         return (
             <div className="flex items-center justify-center h-64">
@@ -211,7 +207,6 @@ export default function EmailModule() {
                         filter={filter}
                         folder={folder}
                         clientEmails={clientEmails}
-                        onConvertToOT={handleConvertToOT}
                     />
                 </div>
             </div>
