@@ -61,8 +61,24 @@ export default function EmailList({
   // Conversación desplegada dentro de un correo (se trae al abrirla)
   const [openId, setOpenId] = useState<string | null>(null);
   const [thread, setThread] = useState<Email[] | null>(null);
+  // Dentro de una conversación: ver todo, solo lo recibido o solo lo enviado por esta cuenta
+  const [threadView, setThreadView] = useState<'todos' | 'recibidos' | 'enviados'>('todos');
+  // Dirección de la cuenta conectada: "enviado" = lo mandó esta cuenta (aunque la copia esté en la bandeja de entrada)
+  const [myAddresses, setMyAddresses] = useState<string[]>([]);
 
   const headers = { Authorization: `Bearer ${accessToken}` };
+
+  useEffect(() => {
+    if (!accessToken) return;
+    graphFetch(`${GRAPH}/me?$select=mail,userPrincipalName,proxyAddresses`, { Authorization: `Bearer ${accessToken}` })
+      .then(response => (response.ok ? response.json() : null))
+      .then((me) => {
+        if (!me) return;
+        const aliases = (me.proxyAddresses || []).map((p: string) => p.replace(/^smtp:/i, ''));
+        setMyAddresses([me.mail, me.userPrincipalName, ...aliases].filter(Boolean).map((a: string) => a.toLowerCase()));
+      })
+      .catch(() => { /* sin dirección: se usa la carpeta */ });
+  }, [accessToken]);
 
   const loadFolders = useCallback(async () => {
     const entries = await Promise.all((['inbox', 'sentitems', 'deleteditems'] as const).map(async (name) => {
@@ -150,6 +166,7 @@ export default function EmailList({
   const toggleConversation = async (email: Email) => {
     if (openId === email.id) { setOpenId(null); return; }
     setOpenId(email.id);
+    setThreadView('todos');
     setThread(null);
     if (!email.conversationId) { setThread([email]); return; }
     try {
@@ -211,11 +228,21 @@ export default function EmailList({
   const getRecipients = (email: Email): string =>
     (email.toRecipients || []).map(r => r.emailAddress?.name || r.emailAddress?.address).filter(Boolean).join(', ') || 'Sin destinatario';
 
-  const folderLabel = (message: Email) => {
-    if (message.parentFolderId && message.parentFolderId === folders.inbox?.id) return { text: 'Recibido', tone: 'bg-blue-100 text-blue-700' };
-    if (message.parentFolderId && message.parentFolderId === folders.sentitems?.id) return { text: 'Enviado', tone: 'bg-emerald-100 text-emerald-700' };
-    return { text: 'Otra carpeta', tone: 'bg-slate-100 text-slate-600' };
+  // Enviado = lo mandó esta cuenta (por remitente). Sin dirección conocida, se usa la carpeta.
+  const isMine = (message: Email) => {
+    const address = (message.from || message.sender)?.emailAddress?.address?.toLowerCase();
+    if (address && myAddresses.length) return myAddresses.includes(address);
+    return !!message.parentFolderId && message.parentFolderId === folders.sentitems?.id;
   };
+
+  const folderLabel = (message: Email) => isMine(message)
+    ? { text: 'Enviado', tone: 'bg-emerald-100 text-emerald-700' }
+    : { text: 'Recibido', tone: 'bg-blue-100 text-blue-700' };
+
+  // Recibidos: sin las copias de correos propios que Outlook deja en la bandeja de entrada
+  const visibleEmails = folder === 'inbox' ? emails.filter(email => !isMine(email)) : emails;
+  const threadShown = (thread || []).filter(message =>
+    threadView === 'todos' || (threadView === 'enviados' ? isMine(message) : !isMine(message)));
 
   // ✅ Obtener iniciales del remitente
   const getInitials = (name: string) => {
@@ -243,18 +270,18 @@ export default function EmailList({
   return (
     <div className="space-y-3">
       <p className="text-xs text-slate-400">
-        {emails.length} mostrados{typeof total === 'number' ? ` · ${total.toLocaleString('es-CL')} en ${isSent ? 'Enviados' : 'Recibidos'}` : ''}
+        {visibleEmails.length} mostrados{typeof total === 'number' ? ` · ${total.toLocaleString('es-CL')} en ${isSent ? 'Enviados' : 'Recibidos'}` : ''}
       </p>
 
       {error && (
         <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">❌ {error}</div>
       )}
-      {emails.length === 0 ? (
+      {visibleEmails.length === 0 ? (
         <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
           <p className="text-gray-500">No hay correos que coincidan con el filtro</p>
         </div>
       ) : (
-        emails.map((email) => {
+        visibleEmails.map((email) => {
           const senderName = isSent ? getRecipients(email) : getSenderName(email);
           const senderEmail = isSent ? '' : getSenderEmail(email);
           const initials = getInitials(isSent ? (email.toRecipients?.[0]?.emailAddress?.name || email.toRecipients?.[0]?.emailAddress?.address || '') : senderName);
@@ -340,11 +367,24 @@ export default function EmailList({
                         <span className="text-[11px] font-semibold text-slate-600">
                           {thread.length} correo{thread.length === 1 ? '' : 's'} en esta conversación (1 = el más antiguo)
                         </span>
+                        <div className="flex rounded-lg bg-slate-200/70 p-0.5">
+                          {([['todos', 'Todos', thread.length], ['recibidos', 'Recibidos', thread.filter(m => !isMine(m)).length], ['enviados', 'Enviados', thread.filter(isMine).length]] as const).map(([id, text, count]) => (
+                            <button
+                              key={id}
+                              onClick={() => setThreadView(id)}
+                              className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${threadView === id ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                            >
+                              {text} {count}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     )}
                     <ol className="space-y-2">
                       {!thread && <li className="text-[11px] text-slate-400">Cargando conversación…</li>}
-                      {thread?.map((message, index) => {
+                      {thread && threadShown.length === 0 && <li className="text-[11px] text-slate-400">No hay correos {threadView} en esta conversación.</li>}
+                      {thread && threadShown.map((message) => {
+                        const index = thread.indexOf(message);
                         const label = folderLabel(message);
                         return (
                           <li key={message.id} className={`flex gap-2 rounded-lg border p-2.5 ${message.id === email.id ? 'border-blue-200 bg-blue-50/50' : 'border-slate-100 bg-white'}`}>
